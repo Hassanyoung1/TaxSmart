@@ -1,0 +1,283 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { User as UserIcon, ArrowRight, Shield, CheckCircle } from 'lucide-react';
+import { login } from '@/lib/auth';
+import { loginAPI, verifyOTP } from '@/lib/api';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<'identifier' | 'otp'>('identifier');
+  const [identifier, setIdentifier] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState(''); // Store phone from backend response
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleIdentifierSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    
+    try {
+      // Call the real backend API
+      const response = await loginAPI({
+        identifier: identifier
+      });
+      
+      if (response.error) {
+        setError(response.error);
+        setLoading(false);
+        return;
+      }
+      
+      if (response.data) {
+        // Store phone number for OTP verification
+        setPhoneNumber(response.data.phone || '');
+        
+        // OTP sent via SMS or visible in backend console (development mode)
+        console.log('📱 Login OTP sent to:', response.data.phone);
+        setStep('otp');
+      }
+    } catch (err) {
+      setError('Failed to send OTP. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOtpChange = (index: number, value: string) => {
+    if (value.length > 1) return;
+    
+    const newOtp = [...otp];
+    newOtp[index] = value;
+    setOtp(newOtp);
+
+    // Auto-focus next input
+    if (value && index < 5) {
+      const nextInput = document.getElementById(`otp-${index + 1}`);
+      nextInput?.focus();
+    }
+  };
+
+  const handleOtpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    
+    try {
+      const otpString = otp.join('');
+      
+      // Call the real backend API to verify OTP
+      const response = await verifyOTP({
+        phone: phoneNumber,
+        otp: otpString,
+        type: 'login'
+      });
+      
+      if (response.error) {
+        setError(response.error);
+        setLoading(false);
+        return;
+      }
+      
+      if (response.data && response.data.user) {
+        // Set user as logged in
+        login({
+          name: response.data.user.name,
+          username: response.data.user.username,
+          email: response.data.user.email || '',
+          phone: response.data.user.phone
+        });
+        
+        console.log('✅ User logged in:', response.data.user);
+        
+        // Redirect to dashboard
+        router.push('/dashboard');
+      }
+    } catch (err) {
+      setError('Failed to verify OTP. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-blue-50">
+      {/* Header */}
+      <nav className="border-b bg-white/80 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between h-16 items-center">
+            <Link href="/" className="text-2xl font-bold text-emerald-600">
+              TaxSmart
+            </Link>
+            <Link 
+              href="/"
+              className="text-gray-600 hover:text-gray-900"
+            >
+              Back to Home
+            </Link>
+          </div>
+        </div>
+      </nav>
+
+      {/* Login Form */}
+      <div className="flex items-center justify-center px-4 py-12">
+        <div className="max-w-md w-full">
+          {/* Header */}
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-100 rounded-full mb-4">
+              <Shield className="w-8 h-8 text-emerald-600" />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">
+              {step === 'identifier' ? 'Welcome Back' : 'Verify Your Identity'}
+            </h1>
+            <p className="text-gray-600">
+              {step === 'identifier' 
+                ? 'Sign in to access your tax dashboard'
+                : `Enter the 6-digit code sent to ${identifier}`
+              }
+            </p>
+          </div>
+
+          {/* Card */}
+          <div className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100">
+            {/* Error Message */}
+            {error && (
+              <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-red-600 text-sm">{error}</p>
+              </div>
+            )}
+
+            {step === 'identifier' ? (
+              // Identifier Input Step
+              <form onSubmit={handleIdentifierSubmit} className="space-y-6">
+                <div>
+                  <label htmlFor="identifier" className="block text-sm font-medium text-gray-700 mb-2">
+                    Username, Email, or Phone Number
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                      <UserIcon className="h-5 w-5 text-gray-400" />
+                    </div>
+                    <input
+                      id="identifier"
+                      type="text"
+                      placeholder="username, email@example.com, or +234 XXX XXX XXXX"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                      required
+                    />
+                  </div>
+                  <p className="mt-2 text-sm text-gray-500">
+                    We'll send you a one-time password
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || !identifier}
+                  className="w-full flex items-center justify-center space-x-2 bg-emerald-600 text-white rounded-lg py-3 font-semibold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>Continue</span>
+                      <ArrowRight className="w-5 h-5" />
+                    </>
+                  )}
+                </button>
+              </form>
+            ) : (
+              // OTP Step
+              <form onSubmit={handleOtpSubmit} className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-4 text-center">
+                    Enter Verification Code
+                  </label>
+                  <div className="flex justify-center space-x-2">
+                    {otp.map((digit, index) => (
+                      <input
+                        key={index}
+                        id={`otp-${index}`}
+                        type="text"
+                        maxLength={1}
+                        value={digit}
+                        onChange={(e) => handleOtpChange(index, e.target.value)}
+                        className="w-12 h-12 text-center text-2xl font-bold border-2 border-gray-300 rounded-lg focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || otp.some(d => !d)}
+                  className="w-full flex items-center justify-center space-x-2 bg-emerald-600 text-white rounded-lg py-3 font-semibold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>Verify & Sign In</span>
+                      <CheckCircle className="w-5 h-5" />
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setStep('identifier')}
+                  className="w-full text-sm text-gray-600 hover:text-gray-900"
+                >
+                  Change username/email/phone
+                </button>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    className="text-sm text-emerald-600 hover:text-emerald-700 font-medium"
+                  >
+                    Resend code
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Features */}
+          <div className="mt-8 space-y-3">
+            <div className="flex items-center space-x-3 text-sm text-gray-600">
+              <CheckCircle className="w-5 h-5 text-emerald-600" />
+              <span>Login with username, email, or phone</span>
+            </div>
+            <div className="flex items-center space-x-3 text-sm text-gray-600">
+              <CheckCircle className="w-5 h-5 text-emerald-600" />
+              <span>Secure OTP authentication</span>
+            </div>
+            <div className="flex items-center space-x-3 text-sm text-gray-600">
+              <CheckCircle className="w-5 h-5 text-emerald-600" />
+              <span>Access calculation history</span>
+            </div>
+            <div className="flex items-center space-x-3 text-sm text-gray-600">
+              <CheckCircle className="w-5 h-5 text-emerald-600" />
+              <span>Save favorite calculations</span>
+            </div>
+          </div>
+
+          {/* Sign Up Link */}
+          <p className="mt-8 text-center text-sm text-gray-600">
+            Don't have an account?{' '}
+            <Link href="/signup" className="font-medium text-emerald-600 hover:text-emerald-700">
+              Sign up for free
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

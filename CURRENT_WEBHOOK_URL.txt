@@ -1,0 +1,32 @@
+========================================
+WHATSAPP WEBHOOK URL - UPDATED
+========================================
+Date: November 2, 2025 @ 9:45 PM
+Status: ✅ SERVICES RUNNING
+
+YOUR NEW WEBHOOK URL:
+https://fc2d3d53ad0c.ngrok-free.app/api/v1/whatsapp/webhook
+
+⚠️ URL CHANGED - ngrok restarted!
+========================================
+
+🚀 UPDATE TWILIO NOW:
+
+1. Go to: https://console.twilio.com/us1/develop/sms/try-it-out/whatsapp-learn
+
+2. Set "When a message comes in" to:
+   https://fc2d3d53ad0c.ngrok-free.app/api/v1/whatsapp/webhook
+
+3. Method: POST
+
+4. Click "Save"
+
+5. Test on WhatsApp: +1 (415) 523-8886
+   Send: Calculate PAYE for ₦100000
+
+========================================
+SERVICES STATUS:
+✅ Django: Running on port 8001
+✅ ngrok: Active (Process 45910)
+✅ Webhook: Tested and working
+========================================
